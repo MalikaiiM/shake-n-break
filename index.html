@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Cyberpunk Pixel Forge — Rarity + Debt Textures</title>
+<style>
+  :root{
+    --bg:#07070a;
+    --fg:#c8fffd;
+  }
+  html,body{height:100%;margin:0;background:radial-gradient(1200px 800px at 70% 20%, #0b0f1a 0%, #080912 35%, #06070c 60%, #04040a 100%);} 
+  body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial;color:var(--fg);overflow:hidden}
+
+  #stage{position:fixed; inset:0; display:grid; place-items:center; z-index:0;}
+  canvas#art{width:100vw; height:100vh; image-rendering:pixelated; image-rendering:crisp-edges; touch-action:none;}
+
+  .grid{
+    pointer-events:none; position:fixed; inset:0; z-index:1; mix-blend-mode:screen;
+    background:
+      linear-gradient(transparent 95%, rgba(0,240,255,.08) 96%) 0 0/100% 14px,
+      linear-gradient(90deg, transparent 95%, rgba(255,0,255,.08) 96%) 0 0/14px 100%;
+    opacity:.25; animation:gridPulse 6s ease-in-out infinite;
+  }
+  @keyframes gridPulse{0%,100%{opacity:.20}50%{opacity:.35}}
+
+  #holy{pointer-events:none; position:fixed; inset:-20% -20% -20% -20%; z-index:4; opacity:0;
+    background:
+      conic-gradient(from 230deg at 20% 50%, rgba(255,255,255,0) 0deg, rgba(255,255,255,.75) 10deg, rgba(255,255,255,0) 20deg),
+      radial-gradient(60% 120% at 50% 50%, rgba(255,255,255,.18), rgba(255,255,255,0) 70%);
+    mix-blend-mode:screen; transform:translateX(-30%) rotate(0.5deg);
+  }
+  .shine{ animation:holy 1400ms ease-out forwards; }
+  @keyframes holy{0%{opacity:0; transform:translateX(-40%) skewX(-2deg)}10%{opacity:.9}50%{opacity:.6; transform:translateX(20%) skewX(2deg)}100%{opacity:0; transform:translateX(60%) skewX(0deg)}}
+
+  #legend{position:fixed; top:10px; left:10px; z-index:5; font-size:12px; opacity:.9;
+    padding:8px 10px; border-radius:10px; border:1px solid rgba(120,255,250,.25);
+    background:linear-gradient(180deg, rgba(10,10,18,.6), rgba(6,6,12,.6)); backdrop-filter: blur(6px);
+  }
+  #legend code{font-family:ui-monospace,Menlo,Consolas,monospace}
+
+  #ui{position:fixed; left:12px; right:12px; bottom:12px; z-index:6; display:flex; gap:12px; flex-wrap:wrap; align-items:center;
+    background:linear-gradient(180deg, rgba(10,10,18,.75), rgba(6,6,12,.75));
+    border:1px solid rgba(120,255,250,.25);
+    box-shadow:0 10px 40px rgba(0,0,0,.4), inset 0 0 40px rgba(138,43,226,.12);
+    border-radius:12px; padding:12px 14px; backdrop-filter: blur(6px);
+  }
+  #ui h1{margin:0; font-size:16px; letter-spacing:.06em; text-transform:uppercase}
+  .btn{cursor:pointer; border:1px solid rgba(0,240,255,.4);
+    background:linear-gradient(180deg, rgba(0,240,255,.14), rgba(255,0,255,.10));
+    color:var(--fg); padding:10px 14px; border-radius:10px; font-weight:700; letter-spacing:.04em;
+  }
+  .pill{display:inline-flex; align-items:center; gap:6px; font-size:12px; opacity:.95; padding:8px 10px; border:1px dashed rgba(200,255,255,.25); border-radius:10px}
+  .label{font-size:12px; opacity:.8}
+  .value{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; padding:.25rem .5rem; background:rgba(255,255,255,.06); border-radius:6px}
+  .hide{display:none !important}
+  .fallback{display:flex; align-items:center; gap:8px}
+  input[type="range"]{accent-color:#00f0ff}
+
+  /* Overlays for textures */
+  #textureCanvas{position:fixed; inset:0; z-index:3; pointer-events:none; mix-blend-mode:overlay; opacity:.35}
+  #crt{position:fixed; inset:0; z-index:2; pointer-events:none; background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, rgba(0,0,0,0) 1px 3px);
+    opacity:.18; mix-blend-mode:soft-light;
+  }
+  #sheen{position:fixed; inset:0; z-index:3; pointer-events:none; background:
+    linear-gradient(120deg, rgba(255,255,255,.0) 20%, rgba(255,255,255,.12) 35%, rgba(255,255,255,0) 50%);
+    opacity:0; transition:opacity .6s ease; mix-blend-mode:screen;
+  }
+  .sheenOn{opacity:.45}
+
+  /* Tap-to-start permissions gate */
+  #gate{position:fixed; inset:0; z-index:10; display:grid; place-items:center;
+    background:radial-gradient(80% 60% at 50% 40%, rgba(0,0,0,.6), rgba(0,0,0,.9));
+    color:#eaffff; text-align:center; padding:40px;
+  }
+  #gate .card{max-width:520px; border:1px solid rgba(0,240,255,.35); border-radius:14px; padding:20px 18px;
+    background:linear-gradient(180deg, rgba(15,18,30,.7), rgba(8,10,18,.9));
+    box-shadow:0 10px 40px rgba(0,0,0,.5), inset 0 0 50px rgba(138,43,226,.18);
+  }
+  #gate h2{margin:.25rem 0 0.5rem; letter-spacing:.04em}
+  #gate p{opacity:.85; font-size:14px; line-height:1.5}
+</style>
+</head>
+<body>
+  <div id="stage"><canvas id="art"></canvas></div>
+  <div id="crt"></div>
+  <canvas id="textureCanvas"></canvas>
+  <div class="grid"></div>
+  <div id="holy"></div>
+
+  <div id="legend">
+    Shake to generate • Room light changes palette; curated palettes + 1/10 gold rarity • Textures tied to U.S. debt digit<br>
+    Desktop: <code>Space</code> or mouse wiggle
+  </div>
+
+  <div id="ui" role="group" aria-label="controls">
+    <h1>Holographic Pixel Forge</h1>
+    <button id="generate" class="btn">Generate Now</button>
+    <span class="pill"><span class="label">Shake</span><span id="shakeVal" class="value">0.00</span></span>
+    <span class="pill"><span class="label">Light</span><span id="lightVal" class="value">—</span></span>
+    <span class="pill"><span class="label">Debt</span><span id="debtVal" class="value">loading…</span></span>
+    <div id="fallbackWrap" class="fallback hide">
+      <span class="label">Light (manual)</span>
+      <input id="lightSlider" type="range" min="0" max="100" value="40" />
+    </div>
+  </div>
+
+  <!-- Tap-to-start permissions gate -->
+  <div id="gate">
+    <div class="card">
+      <h2>Tap to Start the Pixel Forge</h2>
+      <p>Motion + light for full effects. Textures are tied to U.S. national debt (Treasury “Debt to the Penny”).</p>
+      <button id="start" class="btn">Enable Sensors</button>
+    </div>
+  </div>
+
+  <div id="sheen"></div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('art');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const texCanvas = document.getElementById('textureCanvas');
+  const tctx = texCanvas.getContext('2d', { alpha: true });
+  let W = 0, H = 0;
+  const PIX = 8;
+
+  function resize(){
+    W = canvas.width = Math.floor(window.innerWidth / PIX) * PIX;
+    H = canvas.height = Math.floor(window.innerHeight / PIX) * PIX;
+    texCanvas.width = W; texCanvas.height = H;
+    ctx.imageSmoothingEnabled = false;
+    tctx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resize);
+
+  // UI
+  const elShake = document.getElementById('shakeVal');
+  const elLight = document.getElementById('lightVal');
+  const elDebt = document.getElementById('debtVal');
+  const btnStart = document.getElementById('start');
+  const btnGen = document.getElementById('generate');
+  const holy = document.getElementById('holy');
+  const fallbackWrap = document.getElementById('fallbackWrap');
+  const lightSlider = document.getElementById('lightSlider');
+  const gate = document.getElementById('gate');
+  const sheen = document.getElementById('sheen');
+
+  // Sensors
+  let lightLevel = 0.4;
+  let shakeLevel = 0.0;
+  let peakShake = 0.0;
+  let lastAccelMag = null;
+  let usingCam = false;
+  let camStream = null;
+
+  // Debt state
+  let debtValue = null; // number
+  async function fetchDebt(){
+    try{
+      const url = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?fields=record_date,tot_pub_debt_out_amt&sort=-record_date&page%5Bnumber%5D=1&page%5Bsize%5D=1&format=json";
+      const res = await fetch(url, { cache: "no-store" });
+      const j = await res.json();
+      const amtStr = j?.data?.[0]?.tot_pub_debt_out_amt;
+      if(amtStr){
+        debtValue = parseFloat(amtStr);
+        elDebt.textContent = "$" + Number(debtValue).toLocaleString(undefined, {maximumFractionDigits:0});
+      }else{
+        elDebt.textContent = "unavailable";
+      }
+    }catch(e){
+      console.warn("Debt API error", e);
+      elDebt.textContent = "offline";
+    }
+  }
+
+  // RNG
+  function mulberry32(a){return function(){let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;}}
+  function seedFromInputs(shake, light, debtDigit){
+    const s = Math.floor((shake * 9973) ^ (light * 104729) ^ (debtDigit * 8191));
+    return (s>>>0)+1234567;
+  }
+  function hsl(h,s,l,a=1){return `hsla(${h},${s}%,${l}%,${a})`;}
+
+  // Curated palettes
+  const curated = [
+    ["#00F0FF","#FF2A6D","#8A2BE2","#00FF88"],
+    ["#FFA000","#0A2342","#FFDD6E","#1B998B"],
+    ["#8A2BE2","#39FF14","#00B4D8","#FF66C4"],
+    ["#00B4D8","#FF7A00","#FFECD1","#6A00FF"],
+    ["#7B2CBF","#F7B801","#F18701","#F35B04"],
+    ["#06D6A0","#118AB2","#EF476F","#FFD166"],
+    ["#2EC4B6","#FF9F1C","#E71D36","#011627"],
+    ["#B8F2E6","#FF99C8","#FCF6BD","#D0F4DE"],
+    ["#00E5FF","#7C4DFF","#18FFFF","#FFEA00"],
+  ];
+
+  function makePalette(light){
+    if(Math.random() < 0.10){ // gold
+      sheen.classList.add('sheenOn');
+      return ["#FFD700","#FFC107","#FFECB3","#FFF8E1"]; 
+    }else{
+      sheen.classList.remove('sheenOn');
+    }
+    if(Math.random() < 0.25){
+      return curated[Math.floor(Math.random()*curated.length)];
+    }
+    const baseHue = 280 - 140 * light;
+    return [
+      hsl((baseHue+0)%360, 100, 62),
+      hsl((baseHue+40)%360, 100, 56),
+      hsl((baseHue+80)%360, 100, 60),
+      hsl((baseHue+200)%360, 100, 58),
+      hsl((baseHue+320)%360, 100, 64),
+    ];
+  }
+
+  function debtDigit(){
+    if(debtValue==null) return Math.floor(Math.random()*10);
+    const dollars = Math.floor(debtValue);
+    return Math.abs(dollars)%10;
+  }
+
+  // Textures
+  function clearTextures(){ tctx.clearRect(0,0,W,H); }
+  function drawGrain(){
+    const img = tctx.createImageData(W,H);
+    const data = img.data;
+    for(let i=0;i<data.length;i+=4){
+      const v = (Math.random()*255)|0;
+      data[i]=data[i+1]=data[i+2]=v; data[i+3]=35;
+    }
+    tctx.putImageData(img,0,0);
+  }
+  function drawStaticBlobs(){
+    for(let i=0;i<120;i++){
+      const x = Math.random()*W, y=Math.random()*H;
+      const r = 2 + Math.random()*10;
+      const a = 0.05 + Math.random()*0.2;
+      tctx.fillStyle = `rgba(255,255,255,${a})`;
+      tctx.beginPath(); tctx.arc(x,y,r,0,Math.PI*2); tctx.fill();
+    }
+  }
+  function drawCircuit(){
+    tctx.strokeStyle = "rgba(0,255,200,0.18)";
+    tctx.lineWidth = 1;
+    for(let i=0;i<80;i++){
+      let x = (Math.random()*W)|0, y=(Math.random()*H)|0;
+      tctx.beginPath();
+      tctx.moveTo(x,y);
+      for(let s=0;s<6;s++){
+        x += (Math.random()<0.5?1:-1)*(8+Math.random()*32);
+        y += (Math.random()<0.5?1:-1)*(8+Math.random()*32);
+        tctx.lineTo(x,y);
+      }
+      tctx.stroke();
+    }
+  }
+  function drawMetalSheen(){
+    const grad = tctx.createLinearGradient(0,0,W,0);
+    grad.addColorStop(0.2, "rgba(255,255,255,0.0)");
+    grad.addColorStop(0.35,"rgba(255,255,255,0.06)");
+    grad.addColorStop(0.5, "rgba(255,255,255,0.0)");
+    grad.addColorStop(0.65,"rgba(255,255,255,0.06)");
+    grad.addColorStop(0.8, "rgba(255,255,255,0.0)");
+    tctx.fillStyle = grad;
+    tctx.fillRect(0,0,W,H);
+  }
+
+  function applyTexturesByDebt(){
+    clearTextures();
+    const d = debtDigit();
+    if(d<=1){ drawGrain(); }
+    else if(d<=3){ drawGrain(); /* CRT layer is CSS */ }
+    else if(d<=5){ drawGrain(); drawStaticBlobs(); }
+    else if(d<=7){ drawGrain(); drawCircuit(); }
+    else { drawGrain(); drawMetalSheen(); }
+  }
+
+  function generateArtwork(){
+    const dDigit = debtDigit();
+    const seed = seedFromInputs(peakShake, lightLevel, dDigit);
+    const rand = mulberry32(seed);
+    const pal = makePalette(lightLevel);
+
+    ctx.fillStyle = "#07070a"; ctx.fillRect(0,0,W,H);
+    const grad = ctx.createRadialGradient(W*0.7, H*0.2, 20, W*0.5, H*0.5, Math.max(W,H));
+    grad.addColorStop(0, "rgba(0,0,0,0)");
+    grad.addColorStop(1, "rgba(0,0,0,0.7)");
+    ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
+
+    const cell = PIX, cols = (W/cell)|0, rows = (H/cell)|0;
+
+    const density = 0.08 + peakShake * 0.35;
+    const glitchChance = 0.05 + lightLevel * 0.15;
+    const bands = 2 + Math.floor(lightLevel * 6);
+
+    for(let b=0;b<bands;b++){
+      const y0 = Math.floor(rand()*rows);
+      const thick = 1 + Math.floor(rand()*3 + peakShake*4);
+      const color = pal[Math.floor(rand()*pal.length)];
+      for(let y=y0; y<Math.min(rows, y0+thick); y++){
+        for(let x=0; x<cols; x++){
+          if(rand()<0.9){
+            ctx.fillStyle = color;
+            ctx.fillRect(x*cell, y*cell, cell, cell);
+          }
+        }
+      }
+    }
+
+    const blocks = Math.floor(cols*rows * density);
+    for(let i=0;i<blocks;i++){
+      const x = Math.floor(rand()*cols);
+      const y = Math.floor(rand()*rows);
+      const w = 1 + Math.floor(rand()*Math.floor(8 + peakShake*26));
+      const h = 1 + Math.floor(rand()*Math.floor(6 + lightLevel*18));
+      const color = pal[Math.floor(rand()*pal.length)];
+      ctx.fillStyle = color; ctx.globalAlpha = 0.75;
+      ctx.fillRect(x*cell, y*cell, Math.min(w, cols-x)*cell, Math.min(h, rows-y)*cell);
+      ctx.globalAlpha = 1;
+      if(rand()<0.6){
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fillRect(x*cell, y*cell, Math.min(w, cols-x)*cell, cell);
+      }
+    }
+
+    for(let y=0;y<rows;y++){
+      if(Math.random()<glitchChance){
+        const x0 = Math.floor(rand()*cols*0.6);
+        const w = Math.floor(rand()*(cols-x0));
+        ctx.globalAlpha = 0.22 + rand()*0.25;
+        ctx.fillStyle = pal[Math.floor(rand()*pal.length)];
+        ctx.fillRect(x0*cell, y*cell, w*cell, cell);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    const stars = Math.floor(60 + lightLevel*220);
+    for(let i=0;i<stars;i++){
+      const x = Math.floor(rand()*cols)*cell;
+      const y = Math.floor(rand()*rows)*cell;
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.fillRect(x, y, 1, 1);
+    }
+
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    for(let i=0;i<5;i++){ ctx.strokeRect(i, i, W - i*2, H - i*2); }
+    ctx.globalCompositeOperation = "source-over";
+
+    applyTexturesByDebt();
+
+    holy.classList.remove('shine');
+    void holy.offsetWidth;
+    holy.classList.add('shine');
+  }
+
+  // Motion
+  let shakeDecay = 0.985;
+  function handleMotion(e){
+    const a = e.accelerationIncludingGravity || e.acceleration; if(!a) return;
+    const mag = Math.sqrt((a.x||0)**2 + (a.y||0)**2 + (a.z||0)**2);
+    if(lastAccelMag == null) lastAccelMag = mag;
+    const delta = Math.abs(mag - lastAccelMag); lastAccelMag = mag;
+    peakShake = Math.max(delta, peakShake * shakeDecay);
+    shakeLevel = Math.min(1, peakShake / 25);
+    elShake.textContent = shakeLevel.toFixed(2);
+    if(shakeLevel > 0.35){ if(!autoGenLock){ autoGenLock = true; generateArtwork(); setTimeout(()=>autoGenLock=false, 1200); } }
+  }
+  let autoGenLock = false;
+
+  async function tryAmbientLightSensor(){
+    try{
+      if('AmbientLightSensor' in window){
+        const sensor = new AmbientLightSensor({ frequency: 10 });
+        sensor.addEventListener('reading', ()=>{
+          const lux = sensor.illuminance;
+          const norm = Math.max(0, Math.min(1, (Math.log10(lux+1) / 3)));
+          lightLevel = norm; elLight.textContent = `${lux.toFixed(1)} lx`;
+        });
+        sensor.addEventListener('error', e=>console.warn('ALS error', e.error));
+        sensor.start();
+        fallbackWrap.classList.add('hide');
+        return true;
+      }
+    }catch(err){ console.warn('AmbientLightSensor failed', err); }
+    return false;
+  }
+
+  async function tryCameraBrightness(){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment', width:320, height:240 }, audio:false });
+      camStream = stream;
+      usingCam = true;
+      const video = document.createElement('video');
+      video.playsInline = true; video.muted = true;
+      video.srcObject = stream; await video.play();
+      const tmp = document.createElement('canvas'); const vctx = tmp.getContext('2d');
+      tmp.width = 64; tmp.height = 48;
+      function tick(){
+        try{
+          vctx.drawImage(video, 0,0,tmp.width,tmp.height);
+          const data = vctx.getImageData(0,0,tmp.width,tmp.height).data;
+          let sum=0; for(let i=0;i<data.length;i+=4){ sum += 0.2126*data[i] + 0.7152*data[i+1] + 0.0722*data[i+2]; }
+          const avg = sum / (data.length/4);
+          lightLevel = Math.max(0, Math.min(1, Math.pow(avg/255, 1.2)));
+          elLight.textContent = `cam ${Math.round(lightLevel*100)}%`;
+        }catch{}
+        if(usingCam) requestAnimationFrame(tick);
+      }
+      tick();
+      fallbackWrap.classList.add('hide');
+      return true;
+    }catch(err){
+      console.warn('Camera brightness failed', err);
+      return false;
+    }
+  }
+
+  function enableManualLight(){
+    fallbackWrap.classList.remove('hide');
+    const setFromSlider = ()=>{ lightLevel = lightSlider.value/100; elLight.textContent = `${Math.round(lightLevel*100)}%`; };
+    lightSlider.addEventListener('input', setFromSlider); setFromSlider();
+  }
+
+  async function enableMotion(){
+    try{
+      if(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function'){
+        const res = await DeviceMotionEvent.requestPermission();
+        if(res !== 'granted') throw new Error('Motion permission denied');
+      }
+      window.addEventListener('devicemotion', handleMotion, { passive:true });
+      return true;
+    }catch(err){ console.warn('Motion permission error', err); return false; }
+  }
+
+  let lastMouse = null;
+  window.addEventListener('mousemove', (e)=>{
+    const p = {x:e.clientX, y:e.clientY};
+    if(lastMouse){
+      const dx = p.x - lastMouse.x, dy = p.y - lastMouse.y;
+      const dist = Math.sqrt(dx*dx+dy*dy);
+      peakShake = Math.max(dist*0.25, peakShake * 0.985);
+      shakeLevel = Math.min(1, peakShake/25);
+      elShake.textContent = shakeLevel.toFixed(2);
+    }
+    lastMouse = p;
+  }, {passive:true});
+  window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ e.preventDefault(); generateArtwork(); } });
+
+  btnGen.addEventListener('click', generateArtwork);
+
+  btnStart.addEventListener('click', async ()=>{
+    gate.style.display = 'none';
+    await enableMotion();
+    fetchDebt();
+    let ok = await tryAmbientLightSensor(); if(!ok){ ok = await tryCameraBrightness(); } if(!ok){ enableManualLight(); }
+    generateArtwork();
+  });
+
+  document.addEventListener('click', async (e)=>{
+    if(gate.style.display !== 'none' && e.target.id !== 'start'){
+      gate.style.display = 'none';
+      await enableMotion();
+      fetchDebt();
+      let ok = await tryAmbientLightSensor(); if(!ok){ ok = await tryCameraBrightness(); } if(!ok){ enableManualLight(); }
+      generateArtwork();
+    }
+  }, { once:true });
+
+  resize();
+  setTimeout(()=>generateArtwork(), 300);
+
+  window.addEventListener('beforeunload', ()=>{
+    if(camStream){ camStream.getTracks().forEach(t=>t.stop()); usingCam=false; }
+  });
+})();
+</script>
+</body>
+</html>
